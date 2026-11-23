@@ -387,7 +387,7 @@ for (const ep of allEps) {
   if (people && over(m.unsolved || 0, baseMed(ep, 'unsolved'))) flag('users', `${ep}: ${m.unsolved} visitors stuck on an unsolved widget. Bots do not use this form, so these are people.${usualNote(baseMed(ep, 'unsolved'))}`);
   if (people && over(absentOk, baseMed(ep, 'absent_ok'))) flag('users', `${ep}: ${absentOk} submissions arrived with no token and were let through: the widget failed for real users.${usualNote(baseMed(ep, 'absent_ok'))}`);
   if (!people && absentOk) flag('attack', `${ep}: ${absentOk} tokenless submissions were let through on a form bots target. The server gate should refuse these.`, 'critical');
-  if (failN && failN <= TH.failRed) flag('users', `${ep}: ${failN} submissions failed the server check (invalid or expired token). Usually a slow visitor's token expiring; a bot replaying tokens looks the same.`);
+  if (failN >= TH.minCount && failN <= TH.failRed) flag('users', `${ep}: ${failN} submissions failed the server check (invalid or expired token). Usually a slow visitor's token expiring; a bot replaying tokens looks the same.`);
   const med = baseMed(ep, 'pass');
   if (haveBase && med >= TH.silenceMinMedian && passN < TH.silenceRatio * med * scale) flag('users', `${ep}: only ${passN} successful submissions against a usual ${fmt(usual(med))}. A broken widget or form looks like this: people stop arriving rather than erroring.`, 'critical');
 }
