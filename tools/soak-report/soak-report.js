@@ -233,6 +233,18 @@ const baseRows = ENV !== 'prod' ? [] : tryd('lake baseline', () => athena(`SELEC
   WHERE dt >= '${athDate(baseStartMs)}' AND ${tsMs} >= ${baseStartMs} AND ${tsMs} < ${startMs} AND NOT regexp_like(coalesce(ua, ''), 'curl') AND coalesce(ip, '') <> '${HOUSE_IP}'
   GROUP BY 1, 2`), []);
 const haveBase = baseRows.length > 0;
+// Distinct visitors this window: one stuck widget beacons once per Submit press, so one person can fill a
+// week's count alone (2026-11-24: one mi.db101.org user, 11 presses, made the report YELLOW). Widget beacons
+// carry no IP, so a visitor there is host + user agent + day.
+const visRows = ENV !== 'prod' ? [] : tryd('lake visitors', () => athena(`SELECT lower(regexp_replace(coalesce(endpoint, action), '([a-z])([A-Z])', '$1-$2')) AS ep,
+  count(DISTINCT CASE WHEN type = 'widget' AND event = 'failed' AND reason <> 'unsolved' THEN concat(coalesce(hostname, ''), '|', coalesce(ua, ''), '|', dt) END) AS werr_v,
+  count(DISTINCT CASE WHEN type = 'turnstile' AND outcome = 'absent' AND allowed THEN coalesce(ip, rid) END) AS absent_ok_v
+  FROM logon_telemetry.events
+  WHERE dt >= '${athDate(startMs)}' AND ${tsMs} >= ${startMs} AND ${tsMs} < ${now} AND NOT regexp_like(coalesce(ua, ''), 'curl') AND coalesce(ip, '') <> '${HOUSE_IP}'
+  GROUP BY 1`), []);
+const visitors = {};   // ep -> { werr_v, absent_ok_v }; empty (no gate) when the lake is unreachable
+for (const r of visRows) visitors[r.ep] = { werr_v: +r.werr_v, absent_ok_v: +r.absent_ok_v };
+const visNote = (ep, f) => visitors[ep] ? ` (${visitors[ep][f]} visitor${visitors[ep][f] === 1 ? '' : 's'})` : '';
 const base = {};   // ep -> metric -> [week0..week3]
 for (const r of baseRows) {
   const b = base[r.ep] = base[r.ep] || {};
@@ -371,6 +383,8 @@ const scale = HOURS / 168;   // baselines are whole weeks
 const usual = (med) => Math.round(med * scale);
 const over = (cur, med) => cur >= TH.minCount && cur > 2 * med * scale;   // well above its usual week
 const winUnit = HOURS === 168 ? 'week' : winWords;
+// the press baseline bounds visitors from above, so visitors over it is a real rise
+const overVisitors = (ep, f, med) => visitors[ep] === undefined || over(visitors[ep][f], med);
 const usualNote = (med) => haveBase ? ` A usual ${winUnit} has ${fmt(usual(med))}.` : '';
 const attention = flags.slice();   // { sev, kind: users|attack|report, msg }
 const flag = (kind, msg, sev = 'warning') => attention.push({ sev, kind, msg });
@@ -383,9 +397,9 @@ for (const ep of allEps) {
   const passN = g('pass').a + g('pass').b, absentOk = g('absent').a, failN = g('fail').a + g('fail').b;
   const people = !ATTACK_FORMS.has(ep);
   realTrouble += errN + (people ? (m.unsolved || 0) + absentOk : 0);
-  if (over(errN, baseMed(ep, 'werr'))) flag('users', `${ep}: ${errN} widget errors (${errs.map(([k, n]) => `${k} ${n}`).join(', ')}). These are visitors whose browser could not get a token.${usualNote(baseMed(ep, 'werr'))}`);
+  if (over(errN, baseMed(ep, 'werr')) && overVisitors(ep, 'werr_v', baseMed(ep, 'werr'))) flag('users', `${ep}: ${errN} widget errors${visNote(ep, 'werr_v')} (${errs.map(([k, n]) => `${k} ${n}`).join(', ')}). These are visitors whose browser could not get a token.${usualNote(baseMed(ep, 'werr'))}`);
   if (people && over(m.unsolved || 0, baseMed(ep, 'unsolved'))) flag('users', `${ep}: ${m.unsolved} visitors stuck on an unsolved widget. Bots do not use this form, so these are people.${usualNote(baseMed(ep, 'unsolved'))}`);
-  if (people && over(absentOk, baseMed(ep, 'absent_ok'))) flag('users', `${ep}: ${absentOk} submissions arrived with no token and were let through: the widget failed for real users.${usualNote(baseMed(ep, 'absent_ok'))}`);
+  if (people && over(absentOk, baseMed(ep, 'absent_ok')) && overVisitors(ep, 'absent_ok_v', baseMed(ep, 'absent_ok'))) flag('users', `${ep}: ${absentOk} submissions${visNote(ep, 'absent_ok_v')} arrived with no token and were let through: the widget failed for real users.${usualNote(baseMed(ep, 'absent_ok'))}`);
   if (!people && absentOk) flag('attack', `${ep}: ${absentOk} tokenless submissions were let through on a form bots target. The server gate should refuse these.`, 'critical');
   if (failN >= TH.minCount && failN <= TH.failRed) flag('users', `${ep}: ${failN} submissions failed the server check (invalid or expired token). Usually a slow visitor's token expiring; a bot replaying tokens looks the same.`);
   const med = baseMed(ep, 'pass');
