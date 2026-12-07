@@ -87,7 +87,7 @@ const sysSort = (a, b) => (SYS_ORDER.indexOf(a) + 1 || 99) - (SYS_ORDER.indexOf(
 const epSort = (a, b) => (EP_ORDER.indexOf(a) + 1 || 99) - (EP_ORDER.indexOf(b) + 1 || 99) || a.localeCompare(b);
 const MOUNTFAIL = new Set(['not-loaded', 'not-mounted', 'notloaded', 'notmounted']);  // beacon reasons that mean the widget never rendered
 
-const TH = { failRed: 10, absentYellow: 40, ratelimitedRed: 1,
+const TH = { failRed: 10, absentYellow: 40, ratelimitedRed: 3,   // weaponizing it takes volume; a lone one has been a person (2026-12-07)
   minCount: 3,            // fewer than this is never worth a line in Needs attention
   silenceRatio: 0.25,     // a form's passes below this share of its usual week = possible breakage
   silenceMinMedian: 10,   // ...only for forms busy enough that a quiet week means something
