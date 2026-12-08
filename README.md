@@ -155,10 +155,16 @@ and must stay decoupled from stack lifecycle.
 
 ## Open items
 
-- **web-06 depublicize, Phase D #3 and #4** -- create a web-06-only security group and release EIP
-  `52.8.7.0` (`eipalloc-b5c725d0`). Soak-cleared 2026-08-05; the EIP is still attached and web-06 is
-  still on the shared default SG `sg-06348763`. Past #4 the "flip DNS back to s6" rollback is gone.
-  Pre-flight: re-check `.pubxml` WebDeploy targets still pinned to `s6.eightfoldway.com`.
+- **web-06 depublicize: done 2026-12-07 (#3); #4 dropped.** web-06's ENI `eni-0d6f412450d0e082b` is on
+  `efw-web06-private` (`sg-07e2a6f730a7afc21`, stack `efw-waf-origin-sg`): 443 only from the CloudFront
+  VPC-origin SG `sg-05445653418287042`, admin ports (3389, 445, 8172, 4026, 4040, ICMP) only from 10.3.0.0/16
+  (VPN clients arrive NATed as 10.3.0.112). Direct requests to `52.8.7.0` now time out, closing the WAF
+  bypass. The EIP stays attached: web-06's subnet routes only to the internet gateway, with no NAT and no
+  VPC endpoints, so it is web-06's sole egress (Turnstile siteverify, Teamwork, SES, SSM, CloudWatch).
+  Do NOT put the CloudFront origin-facing prefix list on 443: IIS sees CloudFront's public edge IPs even
+  on the VPC-origin path, and the prefix list would let any account's CloudFront reach the EIP. Rollback:
+  `aws ec2 modify-network-interface-attribute --region us-west-1 --network-interface-id
+  eni-0d6f412450d0e082b --groups sg-06348763`.
 - **Apex bounce is still 302.** The distribution comment says "302 soak, promote to 301 after
   verify"; the soak is long over and `https://db101.org/` still answers 302. Promote or record the
   decision to stay.
