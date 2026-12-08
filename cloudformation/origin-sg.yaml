@@ -36,6 +36,15 @@ Parameters:
     Type: Number
     Default: 443
     Description: Origin HTTPS port CloudFront VPC origins connect to (matches edge.yaml VpcOrigin HTTPSPort).
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: The origin VPC (vpc-331ad056).
+  AdminCidr:
+    Type: String
+    Default: 10.3.0.0/16
+    Description: >
+      Where admin traffic comes from. VPN clients arrive NATed to the OpenVPN gateway (10.3.0.112);
+      f8-build-server is 10.3.0.224. No admin access from the internet (Jack, 2026-12-07).
 
 Resources:
   VpcOriginIngressHttps:
@@ -48,7 +57,30 @@ Resources:
       SourceSecurityGroupId: !Ref CloudFrontVpcOriginsSgId
       Description: CloudFront VPC origins to web-04/web-06 HTTPS. Managed by CloudFormation stack efw-waf-origin-sg (do not hand-edit).
 
+  # web-06 only: CloudFront in, admin from inside the VPC, nothing from the internet. Closes the WAF bypass
+  # on EIP 52.8.7.0, which stays attached because it is web-06's only egress (no NAT, no VPC endpoints).
+  # Attach by swapping eni-0d6f412450d0e082b's groups; roll back by swapping sg-06348763 back.
+  Web06PrivateSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: efw-web06-private
+      GroupDescription: web-06 only - CloudFront VPC origins on 443, admin from the VPC. Managed by efw-waf-origin-sg.
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: !Ref OriginHttpsPort, ToPort: !Ref OriginHttpsPort, SourceSecurityGroupId: !Ref CloudFrontVpcOriginsSgId, Description: CloudFront VPC origins HTTPS }
+        - { IpProtocol: tcp, FromPort: 3389, ToPort: 3389, CidrIp: !Ref AdminCidr, Description: RDP via VPN }
+        - { IpProtocol: tcp, FromPort: 445, ToPort: 445, CidrIp: !Ref AdminCidr, Description: SMB }
+        - { IpProtocol: tcp, FromPort: 8172, ToPort: 8172, CidrIp: !Ref AdminCidr, Description: "Web Deploy (build server, VPN)" }
+        - { IpProtocol: tcp, FromPort: 4026, ToPort: 4026, CidrIp: !Ref AdminCidr, Description: VS remote debugger via VPN }
+        - { IpProtocol: tcp, FromPort: 4040, ToPort: 4040, CidrIp: !Ref AdminCidr, Description: VS remote debugger via VPN }
+        - { IpProtocol: icmp, FromPort: -1, ToPort: -1, CidrIp: !Ref AdminCidr, Description: ping }
+      Tags:
+        - { Key: Name, Value: efw-web06-private }
+
 Outputs:
+  Web06PrivateSecurityGroupId:
+    Description: Swap web-06's ENI onto this group to close direct internet access.
+    Value: !Ref Web06PrivateSecurityGroup
   IngressRuleId:
     Description: The SecurityGroupIngress rule id (removed on stack delete = clean revert).
     Value: !Ref VpcOriginIngressHttps

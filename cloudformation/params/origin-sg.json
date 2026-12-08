@@ -6,5 +6,9 @@
   {
     "ParameterKey": "CloudFrontVpcOriginsSgId",
     "ParameterValue": "sg-05445653418287042"
+  },
+  {
+    "ParameterKey": "VpcId",
+    "ParameterValue": "vpc-331ad056"
   }
 ]
