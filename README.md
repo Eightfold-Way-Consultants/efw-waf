@@ -52,6 +52,8 @@ stack-managed A+AAAA ALIASes, so a distribution replacement self-heals every lea
 `preview2-mn.hb101.org` was the one preview2 alias still bypassing the distribution (CNAME
 `preview2-site.hb101.org` -> `s4`) until 2026-11-06, when it was repointed to `cf-preview2.eightfoldway.com`.
 `preview2-site.hb101.org` still points at `s4` and nothing references it now; left in place (no DNS deletion).
+`preview2.vets101.org` was a second one (CNAME `preview2-site.eightfoldway.com` -> `s4`), found during the
+2026-12-09 TLS work and repointed to `cf-preview2.eightfoldway.com` the same day.
 
 ## WAF
 
