@@ -44,6 +44,13 @@ Parameters:
     Type: String
     Description: ACM cert ARN in us-east-1 covering the AlternateDomainNames.
     Default: arn:aws:acm:us-east-1:874922373146:certificate/d25dc33a-a3fa-4273-a14c-2b8b04ed7507
+  ViewerMinimumProtocolVersion:
+    Type: String
+    Default: TLSv1.2_2021
+    AllowedValues: [TLSv1.2_2021, TLSv1.2_2025, TLSv1.3_2025]
+    Description: >
+      CloudFront viewer security policy. TLSv1.2_2025 drops CHACHA20 and SHA-224 signatures. Keep TLS 1.2:
+      about 0.6% of viewers (mostly behind TLS-inspection proxies) still negotiate it (measured 2026-12-09).
   AlternateDomainNames:
     Type: CommaDelimitedList
     Description: >
@@ -567,7 +574,7 @@ Resources:
         ViewerCertificate:
           AcmCertificateArn: !Ref AcmCertificateArn
           SslSupportMethod: sni-only
-          MinimumProtocolVersion: TLSv1.2_2021
+          MinimumProtocolVersion: !Ref ViewerMinimumProtocolVersion
         Logging:
           Bucket: !ImportValue
             'Fn::Sub': '${BaseStackName}-WafLogBucketDomain'

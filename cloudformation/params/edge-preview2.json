@@ -1,7 +1,11 @@
 [
   {
     "ParameterKey": "AcmCertificateArn",
-    "ParameterValue": "arn:aws:acm:us-east-1:874922373146:certificate/d25dc33a-a3fa-4273-a14c-2b8b04ed7507"
+    "ParameterValue": "arn:aws:acm:us-east-1:874922373146:certificate/b56c54d7-29e0-479f-993c-3c17c81a7d47"
+  },
+  {
+    "ParameterKey": "ViewerMinimumProtocolVersion",
+    "ParameterValue": "TLSv1.2_2025"
   },
   {
     "ParameterKey": "AlternateDomainNames",
